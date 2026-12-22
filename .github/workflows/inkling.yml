@@ -52,7 +52,8 @@ jobs:
           PART_GIB: ${{ inputs.part_gib }}
         run: |
           regctl registry login ghcr.io -u "$GITHUB_ACTOR" --pass-stdin <<< "$GH_TOKEN"
-          regctl registry set ghcr.io --blob-chunk 67108864
+          # GHCR rejected 8 MiB and larger PATCH requests with HTTP 416.
+          regctl registry set ghcr.io --blob-chunk 4194304
           python3 -u mirror.py publish --part-gib "$PART_GIB"
 
   verify:
