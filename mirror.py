@@ -20,6 +20,9 @@ SHA = "429671f8eb5b50e593856e6eb82ebb7da9d1f07e99b553438b196f72cc86a6d6"
 TOKENIZER = "tokenizer.json"
 TOKENIZER_SIZE = 26_178_678
 TOKENIZER_SHA = "7f332727f9a3f093dd452a39cc978e6757627e5dad1b0673aa4e75174f236dd6"
+TEMPLATE = "chat_template.jinja"
+TEMPLATE_SIZE = 6_868
+TEMPLATE_SHA = "53a9035f3255945704b5857657cfb00c1165090c0641c4f782a0cbf268cc16dc"
 LICENSE_SHA = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 POLICY = "https://thinkingmachines.ai/model-acceptable-use-policy/"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
@@ -37,6 +40,7 @@ def files(part_size):
         yield f"{MODEL}.part-{i:03d}", min(part_size, SIZE - offset), offset
     yield MODEL + ".sha256", len(checksum()), None
     yield TOKENIZER, TOKENIZER_SIZE, None
+    yield TEMPLATE, TEMPLATE_SIZE, None
 
 
 def checksum():
@@ -50,13 +54,16 @@ def download(path, name, size, offset):
     args = ["curl", "-fsSL", "--retry", "4", "--max-filesize", str(size), "-o", path]
     if offset is not None:
         args.extend(["--range", f"{offset}-{offset + size - 1}"])
-    subprocess.run([*args, f"{UPSTREAM}/{TOKENIZER if name == TOKENIZER else SOURCE}"], check=True)
+    source = SOURCE if offset is not None else name
+    subprocess.run([*args, f"{UPSTREAM}/{source}"], check=True)
     require(path.stat().st_size == size, f"wrong download size for {name}")
 
 
 def check_payload(src, name, joined):
     if name == TOKENIZER:
         require(hashlib.file_digest(src, "sha256").hexdigest() == TOKENIZER_SHA, "bad tokenizer")
+    elif name == TEMPLATE:
+        require(hashlib.file_digest(src, "sha256").hexdigest() == TEMPLATE_SHA, "bad chat template")
     elif name == MODEL + ".sha256":
         require(src.read() == checksum(), "wrong checksum line")
     else:
@@ -156,7 +163,7 @@ def verify(ref, part_size):
                     check_payload(src, name, joined)
             print(f"Verified {name} ({size} bytes, 0644) {layer['digest']}")
     require(joined.hexdigest() == SHA, "wrong joined model digest")
-    print(f"{SHA}  {MODEL}\n{TOKENIZER_SHA}  {TOKENIZER}")
+    print(f"{SHA}  {MODEL}\n{TOKENIZER_SHA}  {TOKENIZER}\n{TEMPLATE_SHA}  {TEMPLATE}")
 
 
 if __name__ == "__main__":
