@@ -60,7 +60,8 @@ def check_payload(src, name, joined):
     elif name == MODEL + ".sha256":
         require(src.read() == checksum(), "wrong checksum line")
     else:
-        hashlib.file_digest(src, lambda: joined)
+        while chunk := src.read(1024 * 1024):
+            joined.update(chunk)
 
 
 def put_blob(path, media_type):

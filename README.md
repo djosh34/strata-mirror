@@ -4,7 +4,7 @@
 
 ## Copy the files
 
-Start with an empty working directory and an empty, writable `/models`. Allow space for the Docker image, the extracted parts and the joined file, about 60 GB in total. The container never starts.
+Start with an empty working directory and an empty, writable `/models`. Allow about 80 GB for Docker's containerd image store, the copied parts and the joined file. The container never starts. `docker cp` may also copy `.dockerenv` and empty system directories that Docker adds to the container. Ignore those entries.
 
 ```sh
 set -eu
