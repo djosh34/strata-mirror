@@ -1,0 +1,70 @@
+name: Inkling SQ20
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [verify, publish]
+        required: true
+      part_gib:
+        description: Use 1 only if 2 GiB uploads time out
+        type: choice
+        options: ['2', '1']
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - &install
+        name: Install regctl
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 4 https://github.com/regclient/regclient/releases/download/v0.12.0/regctl-linux-amd64 -o regctl
+          echo '5d29de7d03b04b50e03d7504bf57430d0d0cb434ffa126989b09960f1b0180e4  regctl' | sha256sum -c
+          chmod +x regctl
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: python3 -m unittest -v
+
+  publish:
+    needs: test
+    if: inputs.action == 'publish' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    concurrency: inkling-publish
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - *checkout
+      - *install
+      - name: Publish once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PART_GIB: ${{ inputs.part_gib }}
+        run: |
+          regctl registry login ghcr.io -u "$GITHUB_ACTOR" --pass-stdin <<< "$GH_TOKEN"
+          regctl registry set ghcr.io --blob-chunk 67108864
+          python3 -u mirror.py publish --part-gib "$PART_GIB"
+
+  verify:
+    needs: [test, publish]
+    if: >-
+      !cancelled() && needs.test.result == 'success' && github.ref == 'refs/heads/master' &&
+      (inputs.action == 'verify' || needs.publish.result == 'success')
+    runs-on: ubuntu-24.04
+    steps:
+      - *checkout
+      - *install
+      - name: Pull and verify without credentials
+        env:
+          PART_GIB: ${{ inputs.part_gib }}
+        run: python3 -u mirror.py verify --part-gib "$PART_GIB"
